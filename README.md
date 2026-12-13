@@ -96,6 +96,23 @@ module sets neither block.
   user pool, the Flux extension, Container Insights, the Key Vault CSI driver, workload identity,
   the image cleaner, and a scheduled auto-upgrade window.
 
+## Security scan exceptions
+
+This module is scanned with [Trivy](https://github.com/aquasecurity/trivy); HIGH and CRITICAL
+findings fail the build. Any waiver is a deliberate, reviewed decision, never a way to quiet a
+finding that should be fixed. Waivers live in [`.trivyignore.yaml`](./.trivyignore.yaml) (the
+machine-applied source of truth, passed to Trivy with `--ignorefile`) and are mirrored in the table
+below so the reason is auditable.
+
+| Trivy ID | Resource | Finding | Justification |
+|----------|----------|---------|---------------|
+| AVD-AZU-0041 | cluster | API server not limited to authorised IP ranges | Limiting the API server to specific IP ranges is caller topology, not something a general-purpose module can hardcode: the allowed CIDRs depend on where your operators and CI reach the cluster from. The module exposes api_server_authorized_ip_ranges for exactly this, and private_cluster_enabled removes the public endpoint entirely; the examples leave the API server open only so they can be applied from ephemeral CI runners. Set one of those inputs for any real cluster. |
+
+To add an exception: add an entry to `.trivyignore.yaml` (`id`, optional `paths` to scope it, and a
+`statement` recording why), then add a matching row here. Where the finding is out of this module's
+scope, point the justification at the Libre DevOps module that does address it (for example the
+private-endpoint module). Both the file and this table are reviewed in the pull request.
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
