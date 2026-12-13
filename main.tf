@@ -66,6 +66,13 @@ resource "azurerm_kubernetes_cluster" "this" {
     identity_ids = var.identity.identity_ids
   }
 
+  # Required from azurerm 5 (4.x left it computed). Manual is the API's default, what every cluster
+  # this module made already has: node pools come from default_node_pool and node_pools, not from
+  # node auto-provisioning. default_node_pools keeps its default, which has no effect when Manual.
+  node_provisioning_profile {
+    mode = "Manual"
+  }
+
   network_profile {
     network_plugin      = var.network_profile.network_plugin
     network_policy      = var.network_profile.network_policy

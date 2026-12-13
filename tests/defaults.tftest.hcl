@@ -134,6 +134,22 @@ run "full_surface" {
   }
 }
 
+# azurerm 5 made node_provisioning_profile required and changed oidc_issuer_enabled's default to true.
+# The module must send Manual (what 4.x clusters already have) and keep its own OIDC default.
+run "keeps_4x_node_provisioning_and_oidc" {
+  command = plan
+
+  assert {
+    condition     = azurerm_kubernetes_cluster.this.node_provisioning_profile[0].mode == "Manual"
+    error_message = "node_provisioning_profile.mode should be Manual, the API default 4.x clusters have."
+  }
+
+  assert {
+    condition     = azurerm_kubernetes_cluster.this.oidc_issuer_enabled == false
+    error_message = "oidc_issuer_enabled should keep the module's false default, not azurerm 5's true."
+  }
+}
+
 run "rejects_local_account_off_without_aad" {
   command = plan
 

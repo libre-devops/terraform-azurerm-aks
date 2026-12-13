@@ -31,7 +31,7 @@ handful of high-value add-ons that are trivial to switch on.
 ```hcl
 module "aks" {
   source  = "libre-devops/aks/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-dev-001"]
   location          = "uksouth"
@@ -68,6 +68,26 @@ example the local account off with no Azure AD).
 - **Deliberately out of scope.** Fleet management (multi-cluster orchestration) belongs in its
   own module, not here.
 
+## Upgrading from 4.x
+
+This release needs azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 registers no resource providers by
+default, so the calling stack's provider block should list what it needs: at least
+`Microsoft.ContainerService`, plus `Microsoft.KubernetesConfiguration` for `cluster_extensions` and
+`flux_configurations` (the examples list theirs).
+
+No input changes. Two azurerm 5 changes touch the cluster, and the module keeps both as they were:
+
+- `node_provisioning_profile` is now required. The module sends `mode = "Manual"`, the API's default
+  and what every cluster it made already has, so node pools still come only from
+  `default_node_pool` and `node_pools`.
+- `oidc_issuer_enabled` now defaults to `true` in the provider. The module has always passed its own
+  value (`false` unless you set it), so nothing changes. Only a caller passing `null` explicitly gets
+  the provider's new default; the module does not turn that `null` into `false`, because turning the
+  issuer off on a cluster where Azure had turned it on would replace the cluster.
+
+The `kubelet_config` and `linux_os_config` renames and removals in azurerm 5 do not apply: the
+module sets neither block.
+
 ## Examples
 
 - [`examples/minimal`](./examples/minimal) - a single-node secure-default cluster, applied and
@@ -80,15 +100,15 @@ example the local account off with no Azure AD).
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17.0, < 2.0.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | 4.80.0 |
+| ---- | ------- |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | 5.16.0 |
 
 ## Modules
 
@@ -97,7 +117,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [azurerm_kubernetes_cluster.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster) | resource |
 | [azurerm_kubernetes_cluster_deployment_safeguard.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster_deployment_safeguard) | resource |
 | [azurerm_kubernetes_cluster_extension.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster_extension) | resource |
@@ -110,7 +130,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_api_server_authorized_ip_ranges"></a> [api\_server\_authorized\_ip\_ranges](#input\_api\_server\_authorized\_ip\_ranges) | CIDRs allowed to reach the public API server (ignored for private clusters). Restricting this is a strong security control. | `list(string)` | `null` | no |
 | <a name="input_attached_acr_ids"></a> [attached\_acr\_ids](#input\_attached\_acr\_ids) | Azure Container Registry ids to attach to the cluster. For each, the module grants the<br/>cluster's kubelet identity the AcrPull role on the registry, so nodes can pull images without<br/>a pull secret. This is the Terraform equivalent of `az aks update --attach-acr`. A list (not a<br/>set) so a registry id that is only known after apply, such as one created in the same<br/>configuration, is still valid: the grants are keyed by list position, which is known at plan. | `list(string)` | `[]` | no |
 | <a name="input_auto_scaler_profile"></a> [auto\_scaler\_profile](#input\_auto\_scaler\_profile) | Cluster autoscaler tuning (only meaningful when a node pool has auto\_scaling\_enabled). Null uses AKS defaults. | <pre>object({<br/>    balance_similar_node_groups      = optional(bool)<br/>    expander                         = optional(string)<br/>    max_graceful_termination_sec     = optional(string)<br/>    scale_down_delay_after_add       = optional(string)<br/>    scale_down_unneeded              = optional(string)<br/>    scale_down_utilization_threshold = optional(string)<br/>    scan_interval                    = optional(string)<br/>  })</pre> | `null` | no |
@@ -150,7 +170,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_cluster"></a> [cluster](#output\_cluster) | The full AKS cluster object. Sensitive as a whole because it carries kube\_config credentials; the id, fqdn, and identity outputs alongside stay plain for composition. |
 | <a name="output_cluster_id"></a> [cluster\_id](#output\_cluster\_id) | The cluster id. |
 | <a name="output_cluster_name"></a> [cluster\_name](#output\_cluster\_name) | The cluster name. |

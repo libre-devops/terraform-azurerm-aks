@@ -7,6 +7,19 @@ provider "azurerm" {
     }
   }
 
+  # azurerm 5 registers no resource providers by default, so name the ones this example needs: the
+  # cluster and the scale sets, load balancer and network AKS builds for it, the registry, the
+  # workspace, the Flux extension, and Azure Policy for the policy add-on and deployment safeguards.
+  resource_providers_to_register = [
+    "Microsoft.Compute",
+    "Microsoft.ContainerRegistry",
+    "Microsoft.ContainerService",
+    "Microsoft.KubernetesConfiguration",
+    "Microsoft.Network",
+    "Microsoft.OperationalInsights",
+    "Microsoft.PolicyInsights",
+  ]
+
   storage_use_azuread = true
   use_oidc            = true
 }
