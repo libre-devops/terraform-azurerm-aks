@@ -150,6 +150,62 @@ run "keeps_4x_node_provisioning_and_oidc" {
   }
 }
 
+run "user_assigned_identity_passes_through" {
+  command = plan
+
+  variables {
+    identity = {
+      type         = "UserAssigned"
+      identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-001"]
+    }
+  }
+
+  assert {
+    condition     = azurerm_kubernetes_cluster.this.identity[0].type == "UserAssigned"
+    error_message = "A UserAssigned identity should pass through."
+  }
+
+  assert {
+    condition     = length(azurerm_kubernetes_cluster.this.identity[0].identity_ids) == 1
+    error_message = "identity_ids should pass through for a UserAssigned identity."
+  }
+}
+
+# A cluster needs an identity: the module has no service principal path, so None is refused.
+run "rejects_identity_none" {
+  command = plan
+
+  variables {
+    identity = { type = "None" }
+  }
+
+  expect_failures = [var.identity]
+}
+
+run "rejects_user_assigned_without_identity_ids" {
+  command = plan
+
+  variables {
+    identity = { type = "UserAssigned" }
+  }
+
+  expect_failures = [var.identity]
+}
+
+# azurerm takes one identity type on a cluster.
+run "rejects_system_and_user_assigned" {
+  command = plan
+
+  variables {
+    identity = {
+      type         = "SystemAssigned, UserAssigned"
+      identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-001"]
+    }
+  }
+
+  expect_failures = [var.identity]
+}
+
 run "rejects_local_account_off_without_aad" {
   command = plan
 

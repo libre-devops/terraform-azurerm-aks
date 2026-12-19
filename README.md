@@ -14,10 +14,8 @@
 
 # Terraform Azure Kubernetes Service
 
-Terraform module for Azure Kubernetes Service (AKS), in the Libre DevOps style: fast to get
-going, secure by default, flexible when it matters. Deliberately NOT an AVM-style
-everything-wrapper: a clean core cluster with secure defaults, additional node pools, and a
-handful of high-value add-ons that are trivial to switch on.
+An Azure Kubernetes Service (AKS) cluster with secure defaults, additional node pools, and opt-in
+add-ons: registry attach, cluster extensions, Flux, trusted access and deployment safeguards.
 
 [![CI](https://github.com/libre-devops/terraform-azurerm-aks/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azurerm-aks/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azurerm-aks?sort=semver&label=release)](https://github.com/libre-devops/terraform-azurerm-aks/releases/latest)
@@ -65,8 +63,26 @@ example the local account off with no Azure AD).
   `cluster_extensions` (a map, e.g. Flux or Dapr), `flux_configurations` (GitOps, pairs with the
   flux extension), `trusted_access_role_bindings` (grant Backup or ML access), and
   `deployment_safeguard` (best-practice enforcement).
+- **Always an identity.** The cluster gets a system-assigned identity unless `identity` brings a
+  user-assigned one: `identity = { type = "UserAssigned", identity_ids = [...] }`. A cluster must
+  have an identity, so `{ type = "None" }` is refused, and azurerm takes one identity type on a
+  cluster, so `"SystemAssigned, UserAssigned"` is refused too. `identity_principal_ids` gives the
+  control plane and kubelet principal ids.
 - **Deliberately out of scope.** Fleet management (multi-cluster orchestration) belongs in its
   own module, not here.
+
+## Upgrading from 5.0.x to 5.1.0
+
+The cluster identity takes the same input shape as every other libre-devops module. The default
+does not change: a cluster that leaves `identity` unset keeps its system-assigned identity, and the
+plan shows no change to it.
+
+- `identity.type` is now required when `identity` is set, so `identity = {}`, which meant
+  SystemAssigned in 5.0.x, is now refused: leave `identity` unset instead. `identity` now defaults
+  to `null`.
+- 5.1.0 checks at plan time what the provider or Azure refused at apply: `identity.type` must be
+  `SystemAssigned` or `UserAssigned`, and `identity_ids` is required for `UserAssigned` and not
+  allowed for `SystemAssigned`.
 
 ## Upgrading from 4.x
 
@@ -161,7 +177,7 @@ No modules.
 | <a name="input_dns_prefix"></a> [dns\_prefix](#input\_dns\_prefix) | DNS prefix for the cluster's API server. Defaults to the cluster name. Ignored when dns\_prefix\_private\_cluster is set. | `string` | `null` | no |
 | <a name="input_dns_prefix_private_cluster"></a> [dns\_prefix\_private\_cluster](#input\_dns\_prefix\_private\_cluster) | DNS prefix for a private cluster (mutually exclusive with dns\_prefix). | `string` | `null` | no |
 | <a name="input_flux_configurations"></a> [flux\_configurations](#input\_flux\_configurations) | Flux (GitOps) configurations keyed by name. Requires the microsoft.flux cluster\_extension. Each points a namespace at a git\_repository and kustomizations. | <pre>map(object({<br/>    namespace                         = string<br/>    scope                             = optional(string, "namespace")<br/>    continuous_reconciliation_enabled = optional(bool, true)<br/>    git_repository = object({<br/>      url                      = string<br/>      reference_type           = string<br/>      reference_value          = string<br/>      sync_interval_in_seconds = optional(number)<br/>      timeout_in_seconds       = optional(number)<br/>      https_user               = optional(string)<br/>      https_key_base64         = optional(string)<br/>      ssh_private_key_base64   = optional(string)<br/>    })<br/>    kustomizations = list(object({<br/>      name                       = string<br/>      path                       = optional(string)<br/>      sync_interval_in_seconds   = optional(number)<br/>      timeout_in_seconds         = optional(number)<br/>      retry_interval_in_seconds  = optional(number)<br/>      recreating_enabled         = optional(bool)<br/>      garbage_collection_enabled = optional(bool)<br/>    }))<br/>  }))</pre> | `{}` | no |
-| <a name="input_identity"></a> [identity](#input\_identity) | Cluster control-plane identity. SystemAssigned by default; pass UserAssigned with identity\_ids to bring your own. | <pre>object({<br/>    type         = optional(string, "SystemAssigned")<br/>    identity_ids = optional(list(string))<br/>  })</pre> | `{}` | no |
+| <a name="input_identity"></a> [identity](#input\_identity) | Cluster control-plane identity. Unset means SystemAssigned; { type = "UserAssigned",<br/>identity\_ids = [...] } brings your own. A cluster needs an identity (the module has no service<br/>principal path), so type "None" is refused, and azurerm takes one identity type on a cluster,<br/>so "SystemAssigned, UserAssigned" is refused too. | <pre>object({<br/>    type         = string<br/>    identity_ids = optional(list(string))<br/>  })</pre> | `null` | no |
 | <a name="input_image_cleaner_enabled"></a> [image\_cleaner\_enabled](#input\_image\_cleaner\_enabled) | Enable the image cleaner (Eraser) to prune stale images. | `bool` | `false` | no |
 | <a name="input_image_cleaner_interval_hours"></a> [image\_cleaner\_interval\_hours](#input\_image\_cleaner\_interval\_hours) | Image cleaner interval in hours (when enabled). | `number` | `null` | no |
 | <a name="input_key_vault_secrets_provider"></a> [key\_vault\_secrets\_provider](#input\_key\_vault\_secrets\_provider) | The Key Vault CSI driver add-on for mounting secrets. Pass {} to enable with defaults, or set secret rotation. | <pre>object({<br/>    enabled                  = optional(bool, false)<br/>    secret_rotation_enabled  = optional(bool)<br/>    secret_rotation_interval = optional(string)<br/>  })</pre> | `{}` | no |

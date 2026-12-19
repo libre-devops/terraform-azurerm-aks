@@ -14,10 +14,8 @@
 
 # Terraform Azure Kubernetes Service
 
-Terraform module for Azure Kubernetes Service (AKS), in the Libre DevOps style: fast to get
-going, secure by default, flexible when it matters. Deliberately NOT an AVM-style
-everything-wrapper: a clean core cluster with secure defaults, additional node pools, and a
-handful of high-value add-ons that are trivial to switch on.
+An Azure Kubernetes Service (AKS) cluster with secure defaults, additional node pools, and opt-in
+add-ons: registry attach, cluster extensions, Flux, trusted access and deployment safeguards.
 
 [![CI](https://github.com/libre-devops/terraform-azurerm-aks/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azurerm-aks/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azurerm-aks?sort=semver&label=release)](https://github.com/libre-devops/terraform-azurerm-aks/releases/latest)
@@ -65,8 +63,26 @@ example the local account off with no Azure AD).
   `cluster_extensions` (a map, e.g. Flux or Dapr), `flux_configurations` (GitOps, pairs with the
   flux extension), `trusted_access_role_bindings` (grant Backup or ML access), and
   `deployment_safeguard` (best-practice enforcement).
+- **Always an identity.** The cluster gets a system-assigned identity unless `identity` brings a
+  user-assigned one: `identity = { type = "UserAssigned", identity_ids = [...] }`. A cluster must
+  have an identity, so `{ type = "None" }` is refused, and azurerm takes one identity type on a
+  cluster, so `"SystemAssigned, UserAssigned"` is refused too. `identity_principal_ids` gives the
+  control plane and kubelet principal ids.
 - **Deliberately out of scope.** Fleet management (multi-cluster orchestration) belongs in its
   own module, not here.
+
+## Upgrading from 5.0.x to 5.1.0
+
+The cluster identity takes the same input shape as every other libre-devops module. The default
+does not change: a cluster that leaves `identity` unset keeps its system-assigned identity, and the
+plan shows no change to it.
+
+- `identity.type` is now required when `identity` is set, so `identity = {}`, which meant
+  SystemAssigned in 5.0.x, is now refused: leave `identity` unset instead. `identity` now defaults
+  to `null`.
+- 5.1.0 checks at plan time what the provider or Azure refused at apply: `identity.type` must be
+  `SystemAssigned` or `UserAssigned`, and `identity_ids` is required for `UserAssigned` and not
+  allowed for `SystemAssigned`.
 
 ## Upgrading from 4.x
 

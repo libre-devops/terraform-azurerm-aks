@@ -165,12 +165,29 @@ variable "flux_configurations" {
 }
 
 variable "identity" {
-  description = "Cluster control-plane identity. SystemAssigned by default; pass UserAssigned with identity_ids to bring your own."
+  description = <<-EOT
+    Cluster control-plane identity. Unset means SystemAssigned; { type = "UserAssigned",
+    identity_ids = [...] } brings your own. A cluster needs an identity (the module has no service
+    principal path), so type "None" is refused, and azurerm takes one identity type on a cluster,
+    so "SystemAssigned, UserAssigned" is refused too.
+  EOT
   type = object({
-    type         = optional(string, "SystemAssigned")
+    type         = string
     identity_ids = optional(list(string))
   })
-  default = {}
+  default = null
+
+  validation {
+    condition     = var.identity == null || contains(["SystemAssigned", "UserAssigned"], try(var.identity.type, ""))
+    error_message = "identity.type must be SystemAssigned or UserAssigned (leave identity unset for SystemAssigned). A cluster needs an identity, so None is refused, and azurerm takes one identity type on a cluster, not both."
+  }
+
+  validation {
+    condition = var.identity == null ? true : (
+      strcontains(try(var.identity.type, ""), "UserAssigned") ? length(coalesce(try(var.identity.identity_ids, null), [])) > 0 : length(coalesce(try(var.identity.identity_ids, null), [])) == 0
+    )
+    error_message = "identity_ids is required for a UserAssigned identity type and not allowed for SystemAssigned."
+  }
 }
 
 variable "image_cleaner_enabled" {

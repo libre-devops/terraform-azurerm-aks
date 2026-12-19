@@ -1,5 +1,9 @@
 locals {
   rg = provider::azurerm::parse_resource_id(var.resource_group_id)
+
+  # System-assigned unless the caller brings a user-assigned identity. A cluster must have one, so
+  # there is no "None" here (validated).
+  identity = var.identity == null ? { type = "SystemAssigned", identity_ids = tolist(null) } : var.identity
 }
 
 data "azurerm_client_config" "current" {}
@@ -61,9 +65,10 @@ resource "azurerm_kubernetes_cluster" "this" {
     }
   }
 
+  # Always an identity: system-assigned unless the caller brings a user-assigned one.
   identity {
-    type         = var.identity.type
-    identity_ids = var.identity.identity_ids
+    type         = local.identity.type
+    identity_ids = local.identity.identity_ids
   }
 
   # Required from azurerm 5 (4.x left it computed). Manual is the API's default, what every cluster
