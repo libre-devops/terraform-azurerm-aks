@@ -112,6 +112,26 @@ module sets neither block.
   user pool, the Flux extension, Container Insights, the Key Vault CSI driver, workload identity,
   the image cleaner, and a scheduled auto-upgrade window.
 
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `local_accounts_off` | `azurerm_kubernetes_cluster` | Set `local_account_disabled` to true, so that nobody can use the shared admin certificate and everybody signs in with Microsoft Entra ID. A cluster with no `azure_active_directory_role_based_access_control` block needs one too, or nobody can sign in. |
+| `kubernetes_rbac_on` | `azurerm_kubernetes_cluster` | Set `role_based_access_control_enabled` to true, so that Kubernetes checks what each user and workload may do. Changing it on an existing cluster replaces the cluster. |
+| `azure_rbac_on` | `azurerm_kubernetes_cluster` | Set `azure_rbac_enabled` to true in `azure_active_directory_role_based_access_control` (`azure_active_directory_rbac` in the Libre DevOps module), so that access to the cluster is given with Azure role assignments. Ignore this if you give Entra ID groups access with Kubernetes role bindings. |
+| `api_server_not_open` | `azurerm_kubernetes_cluster` | Set `authorized_ip_ranges` in `api_server_access_profile` (`api_server_authorized_ip_ranges` in the Libre DevOps module), so that the API server does not answer the whole internet. Or set `private_cluster_enabled` to true, which replaces an existing cluster. Ignore this for a short-lived test cluster. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
+
 ## Security scan exceptions
 
 This module is scanned with [Trivy](https://github.com/aquasecurity/trivy); HIGH and CRITICAL
